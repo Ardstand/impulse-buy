@@ -1,0 +1,5 @@
+{
+  "name": "Impulse Buy Blocker",
+  "description": "A behavioral psychology tool to curb impulse spending by enforcing a 48-hour cooling-off period for new purchases.",
+  "requestFramePermissions": ["notifications"]
+}
