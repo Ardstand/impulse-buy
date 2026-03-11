@@ -1,74 +1,76 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
-import { Mail, Lock, User, ArrowRight, Chrome } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import React, { useState, useEffect } from "react";
+import { motion } from "motion/react";
+import { Mail, Lock, User, ArrowRight, Chrome } from "lucide-react";
+import { useApp } from "../context/AppContext";
 
 export function Login() {
   const { checkUser } = useApp();
   const [isRegistering, setIsRegistering] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [error, setError] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      console.log('Received message from popup:', event.data);
-      
+      console.log("Received message from popup:", event.data);
+
       // Validate origin is from AI Studio preview or localhost
       const origin = event.origin;
       // In some environments, origin might be different or null
       // We'll check if it's from our own domain or localhost
-      const isAllowedOrigin = 
-        origin.endsWith('.run.app') || 
-        origin.includes('localhost') || 
+      const isAllowedOrigin =
+        origin.endsWith(".run.app") ||
+        origin.includes("localhost") ||
         origin === window.location.origin;
 
       if (!isAllowedOrigin) {
-        console.warn('Blocked message from unauthorized origin:', origin);
+        console.warn("Blocked message from unauthorized origin:", origin);
         return;
       }
 
-      if (event.data?.type === 'OAUTH_AUTH_SUCCESS') {
+      if (event.data?.type === "OAUTH_AUTH_SUCCESS") {
         if (event.data.token) {
-          localStorage.setItem('auth_token', event.data.token);
+          localStorage.setItem("auth_token", event.data.token);
         }
-        console.log('OAuth success, checking user...');
+        console.log("OAuth success, checking user...");
         checkUser();
-      } else if (event.data?.type === 'OAUTH_AUTH_ERROR') {
-        console.error('OAuth error:', event.data.error);
-        setError(event.data.error || 'Google authentication failed');
+      } else if (event.data?.type === "OAUTH_AUTH_ERROR") {
+        console.error("OAuth error:", event.data.error);
+        setError(event.data.error || "Google authentication failed");
       }
     };
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
   }, [checkUser]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
     setIsLoading(true);
 
-    const endpoint = isRegistering ? '/api/auth/register' : '/api/auth/login';
-    const body = isRegistering ? { email, password, name } : { email, password };
+    const endpoint = isRegistering ? "/api/auth/register" : "/api/auth/login";
+    const body = isRegistering
+      ? { email, password, name }
+      : { email, password };
 
     try {
       const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        credentials: 'include'
+        credentials: "include",
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || 'Authentication failed');
+        throw new Error(data.error || "Authentication failed");
       }
 
       if (data.token) {
-        localStorage.setItem('auth_token', data.token);
+        localStorage.setItem("auth_token", data.token);
       }
 
       await checkUser();
@@ -86,13 +88,15 @@ export function Login() {
     const top = window.screenY + (window.outerHeight - height) / 2;
 
     const authWindow = window.open(
-      '/api/auth/google',
-      'google_oauth_popup',
-      `width=${width},height=${height},left=${left},top=${top}`
+      "/api/auth/google",
+      "google_oauth_popup",
+      `width=${width},height=${height},left=${left},top=${top}`,
     );
 
     if (!authWindow) {
-      alert('Please allow popups for this site to connect your Google account.');
+      alert(
+        "Please allow popups for this site to connect your Google account.",
+      );
     }
   };
 
@@ -107,12 +111,16 @@ export function Login() {
           <Lock className="w-10 h-10 text-zinc-950" />
         </div>
         <h1 className="text-4xl font-black tracking-tighter text-zinc-100 italic uppercase leading-none mb-2">
-          {isRegistering ? 'Join the' : 'Welcome'}
+          {isRegistering ? "Join the" : "Welcome"}
           <br />
-          <span className="text-emerald-500 underline decoration-4 underline-offset-4">Resistance</span>
+          <span className="text-emerald-500 underline decoration-4 underline-offset-4">
+            Resistance
+          </span>
         </h1>
         <p className="text-zinc-500 text-sm font-medium">
-          {isRegistering ? 'Start your journey to financial freedom.' : 'Log in to control your impulses.'}
+          {isRegistering
+            ? "Start your journey to financial freedom."
+            : "Log in to control your impulses."}
         </p>
       </motion.div>
 
@@ -120,7 +128,9 @@ export function Login() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {isRegistering && (
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">Full Name</label>
+              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">
+                Full Name
+              </label>
               <div className="relative">
                 <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
                 <input
@@ -136,7 +146,9 @@ export function Login() {
           )}
 
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">Email Address</label>
+            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">
+              Email Address
+            </label>
             <div className="relative">
               <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <input
@@ -151,7 +163,9 @@ export function Login() {
           </div>
 
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">Password</label>
+            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">
+              Password
+            </label>
             <div className="relative">
               <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <input
@@ -180,7 +194,11 @@ export function Login() {
             disabled={isLoading}
             className="w-full bg-zinc-100 text-zinc-950 font-black py-4 rounded-2xl flex items-center justify-center gap-2 hover:bg-emerald-500 transition-colors disabled:opacity-50 active:scale-[0.98]"
           >
-            {isLoading ? 'Processing...' : isRegistering ? 'Create Account' : 'Sign In'}
+            {isLoading
+              ? "Processing..."
+              : isRegistering
+                ? "Create Account"
+                : "Sign In"}
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
@@ -190,7 +208,9 @@ export function Login() {
             <div className="w-full border-t border-white/5"></div>
           </div>
           <div className="relative flex justify-center text-[10px] uppercase font-bold tracking-widest">
-            <span className="bg-zinc-950 px-4 text-zinc-600">Or continue with</span>
+            <span className="bg-zinc-950 px-4 text-zinc-600">
+              Or continue with
+            </span>
           </div>
         </div>
 
@@ -203,12 +223,14 @@ export function Login() {
         </button>
 
         <p className="text-center mt-8 text-xs text-zinc-500 font-medium">
-          {isRegistering ? 'Already have an account?' : "Don't have an account?"}{' '}
+          {isRegistering
+            ? "Already have an account?"
+            : "Don't have an account?"}{" "}
           <button
             onClick={() => setIsRegistering(!isRegistering)}
             className="text-emerald-500 font-bold hover:underline"
           >
-            {isRegistering ? 'Sign In' : 'Register Now'}
+            {isRegistering ? "Sign In" : "Register Now"}
           </button>
         </p>
       </div>

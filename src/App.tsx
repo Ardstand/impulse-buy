@@ -7,6 +7,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Analytics } from './pages/Analytics';
 import { AddItem } from './pages/AddItem';
 import { Settings } from './pages/Settings';
+import { SharedWatchlist } from './pages/SharedWatchlist';
 import { Login } from './pages/Login';
 import { UpsellModal } from './components/features/UpsellModal';
 
@@ -82,6 +83,11 @@ function AnimatedRoutes() {
                   <Settings />
                 </PageWrapper>
               </ProtectedRoute>
+            } />
+            <Route path="/share/:token" element={
+              <PageWrapper>
+                <SharedWatchlist />
+              </PageWrapper>
             } />
           </Routes>
         </AnimatePresence>

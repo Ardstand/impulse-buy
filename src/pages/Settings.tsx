@@ -1,14 +1,157 @@
-import React, { useEffect } from 'react';
-import { User, Shield, CreditCard, Bell, Share2, FileText, LogOut, ChevronRight, Zap, CheckCircle2, XCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { User, Bell, Share2, FileText, LogOut, ChevronRight, Zap, CheckCircle2, XCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useSearchParams } from 'react-router-dom';
 
 export function Settings() {
-  const { isPremium, upgradeToPro, user, logout } = useApp();
-  console.log("Settings render - upgradeToPro defined:", !!upgradeToPro);
+  const { isPremium, upgradeToPro, user, logout, fetchData, checkUser } = useApp();
   const [searchParams] = useSearchParams();
   const success = searchParams.get('success');
+  const sessionId = searchParams.get('session_id');
   const canceled = searchParams.get('canceled');
+
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // When user returns from Stripe with success + session_id, confirm the payment
+  // server-side and upgrade them (webhook often doesn't reach localhost).
+  useEffect(() => {
+    if (!success || !sessionId) return;
+
+    const confirm = async () => {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers['X-Auth-Token'] = token;
+
+        const res = await fetch('/api/stripe/confirm-success', {
+          method: 'POST',
+          headers,
+          credentials: 'include',
+          body: JSON.stringify({ session_id: sessionId }),
+        });
+        if (res.ok) await fetchData();
+      } catch (e) {
+        console.error('Confirm payment failed:', e);
+      }
+    };
+
+    confirm();
+  }, [success, sessionId, fetchData]);
+
+  const openProfileModal = () => {
+    setProfileName(user?.name ?? '');
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordMessage(null);
+    setShowProfileModal(true);
+  };
+
+  const changePassword = async () => {
+    if (user?.google_id) return;
+    const cur = currentPassword.trim();
+    const newP = newPassword.trim();
+    const conf = confirmPassword.trim();
+    if (!cur || !newP) {
+      setPasswordMessage({ type: 'error', text: 'Current and new password are required.' });
+      return;
+    }
+    if (newP.length < 6) {
+      setPasswordMessage({ type: 'error', text: 'New password must be at least 6 characters.' });
+      return;
+    }
+    if (newP !== conf) {
+      setPasswordMessage({ type: 'error', text: 'New password and confirmation do not match.' });
+      return;
+    }
+    setPasswordSaving(true);
+    setPasswordMessage(null);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['X-Auth-Token'] = token;
+      const res = await fetch('/api/profile/password', {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ currentPassword: cur, newPassword: newP }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPasswordMessage({ type: 'error', text: data.error || 'Failed to change password' });
+        return;
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordMessage({ type: 'success', text: 'Password updated.' });
+    } catch (e: any) {
+      setPasswordMessage({ type: 'error', text: e.message || 'Could not change password' });
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
+  const saveProfile = async () => {
+    const name = profileName.trim();
+    if (!name) return;
+    setProfileSaving(true);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['X-Auth-Token'] = token;
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ name }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to update profile');
+      }
+      await checkUser();
+      setShowProfileModal(false);
+    } catch (e: any) {
+      alert(e.message || 'Could not update profile');
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const openSharedWatchlist = async () => {
+    if (!isPremium) return;
+    try {
+      const token = localStorage.getItem('auth_token');
+      const headers: any = {
+        method: 'POST',
+        credentials: 'include'
+      };
+      if (token) {
+        headers.headers = { 'X-Auth-Token': token };
+      }
+
+      const res = await fetch('/api/watchlist/share', headers);
+      if (!res.ok) {
+        throw new Error('Failed to create shared watchlist link');
+      }
+      const data = await res.json();
+      setShareLink(data.url);
+      setShowShareModal(true);
+    } catch (error) {
+      console.error('Error creating shared watchlist link:', error);
+      alert('Could not create share link. Please try again.');
+    }
+  };
 
   const exportData = async () => {
     if (!isPremium) return;
@@ -50,16 +193,14 @@ export function Settings() {
     {
       title: 'Account',
       items: [
-        { icon: User, label: 'Profile', value: user?.email || 'Not logged in' },
-        { icon: Shield, label: 'Security', value: user?.google_id ? 'Google Auth' : 'Password Protected' },
-        { icon: CreditCard, label: 'Subscription', value: isPremium ? 'Pro Plan' : 'Free Tier' },
+        { icon: User, label: 'Profile', value: user?.email || 'Not logged in', onClick: openProfileModal },
       ]
     },
     {
       title: 'Preferences',
       items: [
         { icon: Bell, label: 'Notifications', value: 'Enabled' },
-        { icon: Share2, label: 'Shared Watchlists', value: 'Pro Feature', locked: !isPremium },
+        { icon: Share2, label: 'Shared Watchlists', value: isPremium ? 'Share your items' : 'Pro Feature', locked: !isPremium, onClick: isPremium ? openSharedWatchlist : undefined },
         { icon: FileText, label: 'Export Data (CSV)', value: isPremium ? 'Download Now' : 'Pro Feature', locked: !isPremium, onClick: exportData },
       ]
     }
@@ -148,6 +289,143 @@ export function Settings() {
           Sign Out
         </button>
       </div>
+
+      {showProfileModal && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 px-4">
+          <div className="max-w-md w-full bg-zinc-950 border border-zinc-800 rounded-3xl p-6 shadow-xl">
+            <h3 className="text-lg font-black text-zinc-100 mb-2">Profile</h3>
+            <p className="text-xs text-zinc-500 mb-4">
+              Your account details. You can update your display name below.
+            </p>
+            <div className="space-y-4 mb-6">
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Email</label>
+                <div className="bg-zinc-900 rounded-2xl px-3 py-2.5 text-sm text-zinc-400 border border-zinc-800">
+                  {user?.email ?? '—'}
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Display name</label>
+                <input
+                  type="text"
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  placeholder="Your name"
+                  className="w-full bg-zinc-900 rounded-2xl px-3 py-2.5 text-sm text-zinc-100 border border-zinc-800 focus:border-emerald-500/50 focus:outline-none placeholder:text-zinc-600"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Security</label>
+                <div className="bg-zinc-900 rounded-2xl px-3 py-2.5 text-sm text-zinc-400 border border-zinc-800">
+                  {user?.google_id ? 'Google Auth' : 'Password Protected'}
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Plan</label>
+                <div className="bg-zinc-900 rounded-2xl px-3 py-2.5 text-sm text-zinc-400 border border-zinc-800">
+                  {isPremium ? 'Pro Plan' : 'Free Tier'}
+                </div>
+              </div>
+              {user?.created_at && (
+                <div>
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Member since</label>
+                  <div className="bg-zinc-900 rounded-2xl px-3 py-2.5 text-sm text-zinc-400 border border-zinc-800">
+                    {new Date(user.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </div>
+                </div>
+              )}
+              {!user?.google_id && (
+                <div className="pt-2 border-t border-zinc-800">
+                  <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-3">Change password</p>
+                  <div className="space-y-3">
+                    <input
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Current password"
+                      className="w-full bg-zinc-900 rounded-2xl px-3 py-2.5 text-sm text-zinc-100 border border-zinc-800 focus:border-emerald-500/50 focus:outline-none placeholder:text-zinc-600"
+                    />
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="New password (min 6 characters)"
+                      className="w-full bg-zinc-900 rounded-2xl px-3 py-2.5 text-sm text-zinc-100 border border-zinc-800 focus:border-emerald-500/50 focus:outline-none placeholder:text-zinc-600"
+                    />
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm new password"
+                      className="w-full bg-zinc-900 rounded-2xl px-3 py-2.5 text-sm text-zinc-100 border border-zinc-800 focus:border-emerald-500/50 focus:outline-none placeholder:text-zinc-600"
+                    />
+                    {passwordMessage && (
+                      <p className={`text-xs font-medium ${passwordMessage.type === 'success' ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {passwordMessage.text}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={changePassword}
+                      disabled={passwordSaving}
+                      className="w-full py-2 rounded-full bg-zinc-800 text-zinc-200 text-[11px] font-bold uppercase tracking-wide hover:bg-zinc-700 disabled:opacity-50 disabled:pointer-events-none border border-zinc-700"
+                    >
+                      {passwordSaving ? 'Updating…' : 'Change password'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={() => setShowProfileModal(false)}
+                className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-400 hover:text-zinc-200"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveProfile}
+                disabled={profileSaving || !profileName.trim()}
+                className="px-4 py-1.5 rounded-full bg-emerald-500 text-zinc-950 text-[11px] font-bold uppercase tracking-wide hover:bg-emerald-400 disabled:opacity-50 disabled:pointer-events-none"
+              >
+                {profileSaving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showShareModal && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 px-4">
+          <div className="max-w-md w-full bg-zinc-950 border border-zinc-800 rounded-3xl p-6 shadow-xl">
+            <h3 className="text-lg font-black text-zinc-100 mb-2">Shared watchlist link</h3>
+            <p className="text-xs text-zinc-500 mb-4">
+              Anyone with this link can view a read-only copy of your watchlist.
+            </p>
+            <div className="bg-zinc-900 rounded-2xl px-3 py-2 text-[11px] text-zinc-300 break-all border border-zinc-800 mb-4">
+              {shareLink || 'Generating link...'}
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={() => setShowShareModal(false)}
+                className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-400 hover:text-zinc-200"
+              >
+                Close
+              </button>
+              {shareLink && (
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(shareLink);
+                  }}
+                  className="px-4 py-1.5 rounded-full bg-emerald-500 text-zinc-950 text-[11px] font-bold uppercase tracking-wide hover:bg-emerald-400"
+                >
+                  Copy link
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="mt-12 text-center">
         <p className="text-[10px] text-zinc-700 font-bold uppercase tracking-widest">Impulse Buy Blocker v2.0.0</p>

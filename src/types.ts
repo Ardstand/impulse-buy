@@ -4,6 +4,7 @@ export interface User {
   name: string;
   is_premium: boolean;
   google_id?: string;
+  created_at?: string;
 }
 
 export interface Item {
