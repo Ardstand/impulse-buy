@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
 import { Mail, Lock, User, ArrowRight, Chrome } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import { apiUrl } from "../lib/api";
 
 export function Login() {
   const { checkUser } = useApp();
@@ -50,7 +51,9 @@ export function Login() {
     setError("");
     setIsLoading(true);
 
-    const endpoint = isRegistering ? "/api/auth/register" : "/api/auth/login";
+    const endpoint = isRegistering
+      ? apiUrl("/api/auth/register")
+      : apiUrl("/api/auth/login");
     const body = isRegistering
       ? { email, password, name }
       : { email, password };
@@ -88,7 +91,7 @@ export function Login() {
     const top = window.screenY + (window.outerHeight - height) / 2;
 
     const authWindow = window.open(
-      "/api/auth/google",
+      apiUrl("/api/auth/google"),
       "google_oauth_popup",
       `width=${width},height=${height},left=${left},top=${top}`,
     );

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Impulse Buy Blocker</string>
-    <string name="title_activity_main">Impulse Buy Blocker</string>
-    <string name="package_name">com.impulsebuy.app</string>
-    <string name="custom_url_scheme">com.impulsebuy.app</string>
+    <string name="app_name">Impulse Buy</string>
+    <string name="title_activity_main">Impulse Buy</string>
+    <string name="package_name">impulse.buy</string>
+    <string name="custom_url_scheme">impulse.buy</string>
 </resources>
