@@ -11,7 +11,9 @@ export function getStripeClient(): Stripe | null {
 // Use an explicit API base URL (falls back to the app URL or localhost).
 // This should not be hard-coded; it should be configured via environment.
 const API_BASE =
-  process.env.API_BASE || process.env.APP_URL || process.env.VITE_API_URL ||
+  process.env.API_BASE ||
+  process.env.APP_URL ||
+  process.env.VITE_API_URL ||
   "http://localhost:3000";
 
 // NOTE: This helper is currently unused but kept here for any future server-side API calls.

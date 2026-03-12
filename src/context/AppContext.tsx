@@ -127,12 +127,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         userData = await res.json();
       } catch (jsonErr) {
         const text = await res.text().catch(() => "");
-        console.warn(
-          "Failed to parse user JSON:",
-          jsonErr,
-          "response:",
-          text,
-        );
+        console.warn("Failed to parse user JSON:", jsonErr, "response:", text);
       }
 
       console.log("User status response:", userData);
