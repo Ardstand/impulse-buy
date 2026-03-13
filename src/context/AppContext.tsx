@@ -4,10 +4,15 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from "react";
 import { Item, AnalyticsData, User } from "../types";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { apiUrl } from "../lib/api";
+import { Capacitor } from "@capacitor/core";
+import { Browser } from "@capacitor/browser";
+import { App } from "@capacitor/app";
+import { API_URL } from "../lib/api";
 
 interface AppContextType {
   items: Item[];
@@ -36,6 +41,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
+  const paymentPendingRef = useRef(false);
 
   const apiFetch = (path: string, init?: RequestInit) => {
     return fetch(apiUrl(path), init);
@@ -310,32 +316,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const upgradeToPro = async () => {
-    console.log("upgradeToPro called");
-    alert("Starting upgrade process...");
     try {
       const token = localStorage.getItem("auth_token");
-      const headers: any = {
+      const isNative = Capacitor.isNativePlatform();
+      const appUrl = isNative ? "http://10.0.2.2:3000" : window.location.origin;
+      const platform = Capacitor.getPlatform();
+
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        "X-App-Url": appUrl,
+        "X-Platform": platform,
+      };
+      if (token) headers["X-Auth-Token"] = token;
+
+      const res = await apiFetch("/api/stripe/checkout", {
         method: "POST",
         credentials: "include",
-      };
-      if (token) {
-        headers.headers = { "X-Auth-Token": token };
-      }
-
-      const res = await apiFetch("/api/stripe/checkout", headers);
+        headers,
+      });
       const data = await res.json();
 
-      if (data.url) {
-        window.location.href = data.url;
-      } else if (data.error === "Stripe is not configured") {
-        // Fallback to the manual toggle if Stripe isn't set up
-        togglePremium();
+      if (!data.url) {
+        if (data.error === "Stripe is not configured") return togglePremium();
+        return alert(data.error || "Failed to start checkout");
+      }
+
+      if (isNative) {
+        paymentPendingRef.current = true;
+
+        const handleConfirm = async () => {
+          if (!paymentPendingRef.current) return;
+          paymentPendingRef.current = false;
+          await Browser.removeAllListeners();
+          await App.removeAllListeners();
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          await checkUser();
+        };
+
+        await Browser.addListener("browserFinished", handleConfirm);
+        App.addListener("appStateChange", async ({ isActive }) => {
+          if (isActive) await handleConfirm();
+        });
+
+        await Browser.open({ url: data.url });
       } else {
-        alert(data.error || "Failed to start checkout");
+        window.location.href = data.url;
       }
     } catch (error) {
       console.error("Stripe checkout error:", error);
-      // Fallback
       togglePremium();
     }
   };

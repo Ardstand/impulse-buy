@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { AppProvider, useApp } from './context/AppContext';
 import { TopNav } from './components/layout/TopNav';
@@ -10,6 +10,7 @@ import { Settings } from './pages/Settings';
 import { SharedWatchlist } from './pages/SharedWatchlist';
 import { Login } from './pages/Login';
 import { UpsellModal } from './components/features/UpsellModal';
+import { App as CapacitorApp } from '@capacitor/app';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useApp();
@@ -31,8 +32,31 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function AnimatedRoutes() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { isPremium, analytics, upgradeToPro, user } = useApp();
   const [showUpsell, setShowUpsell] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && (window as any).Capacitor) {
+      // Handle initial launch URL
+      CapacitorApp.getLaunchUrl().then((result) => {
+        if (result?.url) {
+          const url = new URL(result.url);
+          if (url.pathname === '/settings') {
+            navigate(url.pathname + url.search);
+          }
+        }
+      });
+
+      // Listen for subsequent URL opens
+      CapacitorApp.addListener('appUrlOpen', (event) => {
+        const url = new URL(event.url);
+        if (url.pathname === '/settings') {
+          navigate(url.pathname + url.search);
+        }
+      });
+    }
+  }, [navigate]);
 
   useEffect(() => {
     if (!isPremium && analytics && analytics.totalSaved > 100 && !localStorage.getItem('upsell_shown')) {

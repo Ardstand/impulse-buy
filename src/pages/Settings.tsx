@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useSearchParams } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 
 export function Settings() {
   const { isPremium, upgradeToPro, user, logout, fetchData, checkUser } =
@@ -39,6 +40,7 @@ export function Settings() {
   // server-side and upgrade them (webhook often doesn't reach localhost).
   useEffect(() => {
     if (!success || !sessionId) return;
+    if (Capacitor.isNativePlatform()) return;
 
     const confirm = async () => {
       try {
@@ -54,7 +56,11 @@ export function Settings() {
           credentials: "include",
           body: JSON.stringify({ session_id: sessionId }),
         });
-        if (res.ok) await fetchData();
+        if (res.ok) {
+          await checkUser(); // ← was fetchData()
+          // Clean up URL
+          window.history.replaceState({}, "", "/settings");
+        }
       } catch (e) {
         console.error("Confirm payment failed:", e);
       }

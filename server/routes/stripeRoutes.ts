@@ -10,16 +10,60 @@ export function createStripeRouter(deps: {
 }) {
   const router = express.Router();
 
-  // Stripe Checkout
-  router.post("/checkout", deps.isAuthenticated, async (req: any, res) => {
-    console.log("POST /api/stripe/checkout - User:", req.user.email);
-    if (!deps.stripe) {
-      console.log("Stripe not configured, returning 503");
-      return res.status(503).json({ error: "Stripe is not configured" });
+  // Add this NEW route BEFORE your checkout route
+  router.get("/redirect", (req: any, res) => {
+    const { success, canceled, session_id, platform } = req.query;
+    const appUrl = process.env.APP_URL || `http://localhost:${deps.port}`;
+
+    if (platform === "ios") {
+      const path = success
+        ? `/settings?success=true&session_id=${session_id}`
+        : `/settings?canceled=true`;
+      // HTML page that immediately redirects to the custom scheme
+      return res.send(`
+      <html><head>
+        <meta http-equiv="refresh" content="0;url=impulse.buy://${path}">
+      </head><body>
+        <script>window.location = 'impulse.buy://${path}';</script>
+        <p>Redirecting back to app...</p>
+      </body></html>
+    `);
     }
 
+    if (platform === "android") {
+      const path = success
+        ? `/settings?success=true&session_id=${session_id}`
+        : `/settings?canceled=true`;
+      const intentUrl = `intent://${path}#Intent;scheme=impulse.buy;package=impulse.buy;end`;
+      return res.send(`
+      <html><head></head><body>
+        <script>window.location = '${intentUrl}';</script>
+        <p>Redirecting back to app...</p>
+      </body></html>
+    `);
+    }
+
+    // Web — normal redirect
+    const webPath = success
+      ? `/settings?success=true&session_id=${session_id}`
+      : `/settings?canceled=true`;
+    return res.redirect(`${appUrl}${webPath}`);
+  });
+
+  // Stripe Checkout
+  router.post("/checkout", deps.isAuthenticated, async (req: any, res) => {
+    if (!deps.stripe)
+      return res.status(503).json({ error: "Stripe is not configured" });
+
     try {
-      const appUrl = process.env.APP_URL || `http://localhost:${deps.port}`;
+      // Client tells us its own base URL so Stripe redirects back to the right place
+      const appUrl =
+        (req.headers["x-app-url"] as string) ||
+        process.env.APP_URL ||
+        `http://localhost:${deps.port}`;
+
+      const platform = req.headers["x-platform"] || "web";
+
       const session = await deps.stripe.checkout.sessions.create({
         payment_method_types: ["card"],
         line_items: [
@@ -28,53 +72,61 @@ export function createStripeRouter(deps: {
               currency: "usd",
               product_data: {
                 name: "Impulse Control Pro",
-                description: "Unlock custom cooling periods and advanced analytics.",
+                description:
+                  "Unlock custom cooling periods and advanced analytics.",
               },
-              unit_amount: 999, // $9.99
+              unit_amount: 999,
             },
             quantity: 1,
           },
         ],
         mode: "payment",
-        success_url: `${appUrl}/settings?success=true&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${appUrl}/settings?canceled=true`,
+        success_url: `${appUrl}/api/stripe/redirect?success=true&session_id={CHECKOUT_SESSION_ID}&platform=${platform}`,
+        cancel_url: `${appUrl}/api/stripe/redirect?canceled=true&platform=${platform}`,
         customer_email: req.user.email,
-        metadata: {
-          userId: req.user.id.toString(),
-        },
+        metadata: { userId: req.user.id.toString() },
       });
 
       res.json({ url: session.url });
     } catch (err: any) {
-      console.error("Stripe Checkout Error:", err);
       res.status(500).json({ error: err.message });
     }
   });
 
   // Confirm Stripe checkout success (upgrades user when webhook hasn't run yet, e.g. local dev)
-  router.post("/confirm-success", deps.isAuthenticated, async (req: any, res) => {
-    const { session_id } = req.body;
-    if (!session_id || !deps.stripe) {
-      return res.status(400).json({ error: "Missing session_id or Stripe not configured" });
-    }
-    try {
-      const session = await deps.stripe.checkout.sessions.retrieve(session_id);
-      if (session.payment_status !== "paid") {
-        return res.status(400).json({ error: "Session not paid" });
+  router.post(
+    "/confirm-success",
+    deps.isAuthenticated,
+    async (req: any, res) => {
+      if (!deps.stripe)
+        return res.status(503).json({ error: "Stripe not configured" });
+      try {
+        console.log("Confirming Stripe payment for user", req.user.email);
+        const sessions = await deps.stripe.checkout.sessions.list({
+          customer_email: req.user.email,
+          limit: 5,
+        });
+
+        const paid = sessions.data.find(
+          (s) =>
+            s.payment_status === "paid" &&
+            s.metadata?.userId === req.user.id.toString(),
+        );
+
+        if (!paid)
+          return res.status(404).json({ error: "No paid session found" });
+        if (req.user.is_premium)
+          return res.json({ success: true, already: true });
+
+        deps.db
+          .prepare("UPDATE users SET is_premium = 1 WHERE id = ?")
+          .run(req.user.id);
+        res.json({ success: true });
+      } catch (err: any) {
+        res.status(500).json({ error: err.message });
       }
-      const userId = session.metadata?.userId;
-      if (!userId || parseInt(userId) !== req.user.id) {
-        return res.status(403).json({ error: "Session does not belong to this user" });
-      }
-      deps.db.prepare("UPDATE users SET is_premium = 1 WHERE id = ?").run(req.user.id);
-      console.log("Stripe confirm-success: Upgraded user", req.user.id, "to premium");
-      res.json({ success: true });
-    } catch (err: any) {
-      console.error("Stripe confirm-success error:", err);
-      res.status(500).json({ error: err.message || "Failed to confirm payment" });
-    }
-  });
+    },
+  );
 
   return router;
 }
-

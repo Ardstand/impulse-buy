@@ -23,6 +23,8 @@ const __dirname = path.dirname(__filename);
 
 const db = new Database("impulse.db");
 
+const pendingStripeSession = new Map<number, string>();
+
 // Initialize database
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -557,6 +559,42 @@ async function startServer() {
     res.json({ success: true });
   });
 
+  app.get("/api/stripe/save-session", async (req: any, res) => {
+    const { session_id, user_id } = req.query;
+    if (!session_id || !user_id) return res.status(400).send("Missing params");
+
+    try {
+      // Verify the session with Stripe before upgrading
+      const session = await stripe!.checkout.sessions.retrieve(
+        session_id as string,
+      );
+      if (
+        session.payment_status === "paid" &&
+        session.metadata?.userId === user_id
+      ) {
+        db.prepare("UPDATE users SET is_premium = 1 WHERE id = ?").run(
+          parseInt(user_id as string),
+        );
+        console.log("save-session: Upgraded user", user_id, "to premium");
+      }
+    } catch (err) {
+      console.error("save-session upgrade error:", err);
+    }
+
+    res.send(`
+    <html><body style="font-family:sans-serif;text-align:center;padding:40px;background:#09090b;color:#a1a1aa">
+      <h2 style="color:#10b981">✅ Payment successful!</h2>
+      <p>You can close this tab and return to the app.</p>
+    </body></html>
+  `);
+  });
+
+  app.get("/api/stripe/pending-session", isAuthenticated, (req: any, res) => {
+    const sessionId = pendingStripeSession.get(req.user.id) || null;
+    pendingStripeSession.delete(req.user.id);
+    res.json({ session_id: sessionId });
+  });
+
   // Stripe Checkout
   app.post("/api/stripe/checkout", isAuthenticated, async (req: any, res) => {
     console.log("POST /api/stripe/checkout - User:", req.user.email);
@@ -566,7 +604,10 @@ async function startServer() {
     }
 
     try {
-      const appUrl = process.env.APP_URL || `http://localhost:${PORT}`;
+      const appUrl =
+        (req.headers["x-app-url"] as string) ||
+        process.env.APP_URL ||
+        `http://localhost:${PORT}`;
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ["card"],
         line_items: [
@@ -584,7 +625,7 @@ async function startServer() {
           },
         ],
         mode: "payment",
-        success_url: `${appUrl}/settings?success=true&session_id={CHECKOUT_SESSION_ID}`,
+        success_url: `${appUrl}/api/stripe/save-session?session_id={CHECKOUT_SESSION_ID}&user_id=${req.user.id}`,
         cancel_url: `${appUrl}/settings?canceled=true`,
         customer_email: req.user.email,
         metadata: {
@@ -598,46 +639,6 @@ async function startServer() {
       res.status(500).json({ error: err.message });
     }
   });
-
-  // Confirm Stripe checkout success (upgrades user when webhook hasn't run yet, e.g. local dev)
-  app.post(
-    "/api/stripe/confirm-success",
-    isAuthenticated,
-    async (req: any, res) => {
-      const { session_id } = req.body;
-      if (!session_id || !stripe) {
-        return res
-          .status(400)
-          .json({ error: "Missing session_id or Stripe not configured" });
-      }
-      try {
-        const session = await stripe.checkout.sessions.retrieve(session_id);
-        if (session.payment_status !== "paid") {
-          return res.status(400).json({ error: "Session not paid" });
-        }
-        const userId = session.metadata?.userId;
-        if (!userId || parseInt(userId) !== req.user.id) {
-          return res
-            .status(403)
-            .json({ error: "Session does not belong to this user" });
-        }
-        db.prepare("UPDATE users SET is_premium = 1 WHERE id = ?").run(
-          req.user.id,
-        );
-        console.log(
-          "Stripe confirm-success: Upgraded user",
-          req.user.id,
-          "to premium",
-        );
-        res.json({ success: true });
-      } catch (err: any) {
-        console.error("Stripe confirm-success error:", err);
-        res
-          .status(500)
-          .json({ error: err.message || "Failed to confirm payment" });
-      }
-    },
-  );
 
   // API Routes
   app.get("/api/settings", isAuthenticated, (req: any, res) => {
