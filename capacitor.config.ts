@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: "Impulse Buy",
   webDir: "dist",
   server: {
-    url: "http://10.0.2.2:3000", //<= use address the server is running on locally
+    url: "https://impulsebuy.cc", //<= use address the server is running on locally http://10.0.2.2:3000
   },
   plugins: {
     CapacitorHttp: {

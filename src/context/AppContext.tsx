@@ -319,7 +319,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const token = localStorage.getItem("auth_token");
       const isNative = Capacitor.isNativePlatform();
-      const appUrl = isNative ? "http://10.0.2.2:3000" : window.location.origin;
+      const appUrl = isNative ? process.env.APP_URL : window.location.origin;
       const platform = Capacitor.getPlatform();
 
       const headers: Record<string, string> = {
