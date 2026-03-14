@@ -122,7 +122,24 @@ setupSettings.run("install_date", new Date().toISOString());
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+
+  // Basic CORS + preflight support (useful when frontend and backend are on different domains)
+  app.use((req, res, next) => {
+    const origin = process.env.APP_URL || req.headers.origin || "*";
+    res.header("Access-Control-Allow-Origin", origin);
+    res.header(
+      "Access-Control-Allow-Headers",
+      "Origin, X-Requested-With, Content-Type, Accept, x-auth-token",
+    );
+    res.header("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+
+    if (req.method === "OPTIONS") {
+      return res.sendStatus(200);
+    }
+
+    next();
+  });
 
   // Trust proxy must be set before session middleware
   app.set("trust proxy", 1);
