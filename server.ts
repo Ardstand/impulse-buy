@@ -898,8 +898,11 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
+    // Serve static assets
     app.use(express.static(path.join(__dirname, "dist")));
-    app.use((req, res, next) => {
+
+    // SPA fallback — only for non-API routes
+    app.get("*", (req, res, next) => {
       if (req.path.startsWith("/api/")) return next();
       res.sendFile(path.join(__dirname, "dist", "index.html"));
     });
