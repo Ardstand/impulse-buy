@@ -21,7 +21,7 @@ const stripe = process.env.STRIPE_SECRET_KEY
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const db = new Database("impulse.db");
+const db = new Database(process.env.DB_PATH ?? "impulse.db");
 
 const pendingStripeSession = new Map<number, string>();
 

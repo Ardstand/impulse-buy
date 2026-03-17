@@ -2,8 +2,9 @@ import Database from "better-sqlite3";
 
 export type Db = Database.Database;
 
-export function createDb(dbFile = "impulse.db"): Db {
-  return new Database(dbFile);
+export function createDb(dbFile?: string): Db {
+  const dbFilePath = dbFile ?? process.env.DB_PATH ?? "impulse.db";
+  return new Database(dbFilePath);
 }
 
 export function initDb(db: Db) {
@@ -43,7 +44,9 @@ export function initDb(db: Db) {
     const columns = tableInfo.map((col) => col.name);
 
     if (!columns.includes("user_id")) {
-      db.exec("ALTER TABLE items ADD COLUMN user_id INTEGER REFERENCES users(id)");
+      db.exec(
+        "ALTER TABLE items ADD COLUMN user_id INTEGER REFERENCES users(id)",
+      );
       console.log("Added 'user_id' column to 'items' table");
     }
     if (!columns.includes("notes")) {
@@ -51,7 +54,9 @@ export function initDb(db: Db) {
       console.log("Added 'notes' column to 'items' table");
     }
     if (!columns.includes("wait_period_hours")) {
-      db.exec("ALTER TABLE items ADD COLUMN wait_period_hours INTEGER DEFAULT 48");
+      db.exec(
+        "ALTER TABLE items ADD COLUMN wait_period_hours INTEGER DEFAULT 48",
+      );
       console.log("Added 'wait_period_hours' column to 'items' table");
     }
     if (!columns.includes("decision_at")) {
@@ -83,8 +88,9 @@ export function initDb(db: Db) {
   `);
 
   // Set default settings if not exists
-  const setupSettings = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");
+  const setupSettings = db.prepare(
+    "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
+  );
   setupSettings.run("is_premium", "false");
   setupSettings.run("install_date", new Date().toISOString());
 }
-

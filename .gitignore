@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local SQLite database (don't overwrite on deploy / pull)
+*.db
+*.db-journal

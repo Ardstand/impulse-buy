@@ -17,7 +17,8 @@ export async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  const db = createDb("impulse.db");
+  const dbPath = process.env.DB_PATH ?? "impulse.db";
+  const db = createDb(dbPath);
   initDb(db);
 
   const stripe = getStripeClient();
