@@ -16,6 +16,7 @@ import { AddItem } from "./pages/AddItem";
 import { Settings } from "./pages/Settings";
 import { SharedWatchlist } from "./pages/SharedWatchlist";
 import { Login } from "./pages/Login";
+import { Landing } from "./pages/Landing";
 import { UpsellModal } from "./components/features/UpsellModal";
 import { App as CapacitorApp } from "@capacitor/app";
 
@@ -88,7 +89,7 @@ function AnimatedRoutes() {
               path="/login"
               element={
                 user ? (
-                  <Navigate to="/" replace />
+                  <Navigate to="/dashboard" replace />
                 ) : (
                   <PageWrapper>
                     <Login />
@@ -99,6 +100,19 @@ function AnimatedRoutes() {
 
             <Route
               path="/"
+              element={
+                user ? (
+                  <Navigate to="/dashboard" replace />
+                ) : (
+                  <PageWrapper>
+                    <Landing />
+                  </PageWrapper>
+                )
+              }
+            />
+
+            <Route
+              path="/dashboard"
               element={
                 <ProtectedRoute>
                   <PageWrapper>
