@@ -9,6 +9,10 @@ import {
   Zap,
   CheckCircle2,
   XCircle,
+  Mail,
+  Copy,
+  ExternalLink,
+  Check,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useSearchParams } from "react-router-dom";
@@ -35,6 +39,16 @@ export function Settings() {
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [emailCopied, setEmailCopied] = useState(false);
+
+  const CONTACT_EMAIL = "developer@impulsebuy.cc";
+
+  const copyEmail = () => {
+    navigator.clipboard.writeText(CONTACT_EMAIL).then(() => {
+      setEmailCopied(true);
+      setTimeout(() => setEmailCopied(false), 2000);
+    });
+  };
 
   // When user returns from Stripe with success + session_id, confirm the payment
   // server-side and upgrade them (webhook often doesn't reach localhost).
@@ -373,6 +387,56 @@ export function Settings() {
             </div>
           </div>
         ))}
+
+        {/* Support / Contact section */}
+        <div>
+          <h2 className="text-[10px] font-bold text-zinc-600 uppercase tracking-[0.2em] mb-4 ml-1">
+            Support
+          </h2>
+          <div className="glass rounded-3xl overflow-hidden border border-white/5 p-5">
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 bg-zinc-900 rounded-2xl flex items-center justify-center shrink-0">
+                <Mail className="w-5 h-5 text-zinc-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-zinc-200 mb-0.5">
+                  Contact
+                </p>
+                <p className="text-[10px] text-zinc-500 font-medium uppercase tracking-wider mb-3">
+                  Questions, bugs, or feedback
+                </p>
+                <p className="text-xs text-zinc-400 font-mono mb-4 truncate">
+                  {CONTACT_EMAIL}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={copyEmail}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-800 border border-zinc-700 text-[11px] font-bold uppercase tracking-wide text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100 transition-colors"
+                  >
+                    {emailCopied ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-400" />
+                        <span className="text-emerald-400">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        Copy email
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}`}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-bold uppercase tracking-wide text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Open in Mail
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <button
           onClick={logout}
