@@ -126,14 +126,8 @@ export function Landing() {
               onClick={() => navigate("/login")}
               className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-emerald-500 text-zinc-950 font-semibold text-sm shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-all hover:-translate-y-0.5"
             >
-              Start waiting
+              Start saving
               <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => navigate("/login")}
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full border border-white/10 text-zinc-400 text-sm hover:text-zinc-100 hover:border-white/20 transition-all"
-            >
-              Sign in
             </button>
           </div>
         </motion.div>
