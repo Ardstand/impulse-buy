@@ -8,6 +8,10 @@ import {
   ShieldCheck,
   Smartphone,
   Zap,
+  Mail,
+  Copy,
+  Check,
+  ExternalLink,
 } from "lucide-react";
 
 // ── Live countdown timer hook ──────────────────────────────────────────────
@@ -68,9 +72,19 @@ const QUEUE = [
   { name: "Kindle Paperwhite 2024", timeLeft: "46h left" },
 ];
 
+const CONTACT_EMAIL = "developer@impulsebuy.cc";
+
 // ── Main component ────────────────────────────────────────────────────────
 export function Landing() {
   const navigate = useNavigate();
+  const [emailCopied, setEmailCopied] = useState(false);
+
+  const copyEmail = () => {
+    navigator.clipboard.writeText(CONTACT_EMAIL).then(() => {
+      setEmailCopied(true);
+      setTimeout(() => setEmailCopied(false), 2000);
+    });
+  };
 
   // Demo item: 33h 14m 8s remaining out of 48h
   const DEMO_TOTAL = 48 * 3600;
@@ -279,15 +293,81 @@ export function Landing() {
         ))}
       </motion.section>
 
-      {/* ── Footer ── */}
-      <footer className="flex items-center justify-between px-6 sm:px-10 py-5">
-        <span className="font-mono text-[11px] text-zinc-600 tracking-wide">
-          © 2025 impulse.buy
-        </span>
-        <span className="font-mono text-[11px] text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full tracking-wide">
-          Web + Android
-        </span>
-      </footer>
+      {/* ── Contact + Footer ── */}
+      <motion.section
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.55 }}
+        className="border-b border-white/5 grid grid-cols-1 sm:grid-cols-2"
+      >
+        {/* Contact block */}
+        <div className="px-10 py-10 sm:border-r border-white/5">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+              <Mail className="w-3.5 h-3.5 text-emerald-400" />
+            </div>
+            <span className="font-mono text-[10px] tracking-widest text-zinc-500 uppercase">
+              Get in touch
+            </span>
+          </div>
+          <p className="text-zinc-100 font-semibold text-base mb-1">
+            Questions or feedback?
+          </p>
+          <p className="text-zinc-500 text-sm leading-relaxed mb-5">
+            Bug reports, feature ideas, or just want to say hi — reach out
+            directly.
+          </p>
+          <p className="font-mono text-xs text-zinc-400 mb-4">
+            {CONTACT_EMAIL}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={copyEmail}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-800 border border-zinc-700 text-[11px] font-bold uppercase tracking-wide text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100 transition-colors"
+            >
+              {emailCopied ? (
+                <>
+                  <Check className="w-3 h-3 text-emerald-400" />
+                  <span className="text-emerald-400">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" />
+                  Copy email
+                </>
+              )}
+            </button>
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-bold uppercase tracking-wide text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+            >
+              <ExternalLink className="w-3 h-3" />
+              Open in Mail
+            </a>
+          </div>
+        </div>
+
+        {/* Brand / tagline block */}
+        <div className="px-10 py-10 flex flex-col justify-between">
+          <div>
+            <span className="font-mono text-xs tracking-widest text-emerald-400 uppercase block mb-3">
+              impulse.buy
+            </span>
+            <p className="text-zinc-500 text-sm leading-relaxed max-w-xs">
+              A 48-hour spending pause that turns impulse into intention. Built
+              for people who want to spend less without thinking about it more.
+            </p>
+          </div>
+          <div className="flex items-center justify-between mt-8 pt-6 border-t border-white/5">
+            <span className="font-mono text-[11px] text-zinc-600 tracking-wide">
+              © 2025 impulse.buy
+            </span>
+            <span className="font-mono text-[11px] text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full tracking-wide">
+              Web + Android
+            </span>
+          </div>
+        </div>
+      </motion.section>
     </div>
   );
 }
