@@ -636,7 +636,7 @@ async function startServer() {
                 description:
                   "Unlock custom cooling periods and advanced analytics.",
               },
-              unit_amount: 999, // $9.99
+              unit_amount: 499, // $9.99
             },
             quantity: 1,
           },

@@ -75,7 +75,7 @@ export function createStripeRouter(deps: {
                 description:
                   "Unlock custom cooling periods and advanced analytics.",
               },
-              unit_amount: 999,
+              unit_amount: 499,
             },
             quantity: 1,
           },

@@ -326,7 +326,7 @@ export function Settings() {
               Upgrade to Pro
             </h3>
             <p className="text-zinc-900/70 text-xs font-bold uppercase tracking-wider">
-              Unlock all features for $9.99
+              Unlock all features for $4.99
             </p>
           </div>
           <div className="w-12 h-12 bg-zinc-950 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
