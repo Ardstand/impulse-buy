@@ -12,6 +12,7 @@ import { createSettingsRouter } from "./routes/settingsRoutes";
 import { createItemsRouter } from "./routes/itemsRoutes";
 import { createAnalyticsRouter } from "./routes/analyticsRoutes";
 import { attachFrontend } from "./frontend";
+import cors from "cors";
 
 export async function startServer() {
   const app = express();
@@ -25,6 +26,15 @@ export async function startServer() {
 
   // Trust proxy must be set before session middleware
   app.set("trust proxy", 1);
+  app.use(
+    cors({
+      origin:
+        process.env.NODE_ENV === "production"
+          ? ["https://impulsebuy.cc"]
+          : ["http://localhost:5173", "http://localhost:3000"],
+      credentials: true,
+    }),
+  );
 
   // Stripe webhook must stay BEFORE express.json()
   registerStripeWebhook(app, { db, stripe });
