@@ -62,7 +62,7 @@ const FEATURES = [
     icon: <Smartphone className="w-5 h-5 text-emerald-400" />,
     title: "Web & mobile",
     description:
-      "Built with Capacitor. Add items from anywhere, including on the shop floor.",
+      "Add items from anywhere, including on the shop floor. Coming soon on Android and iOS.",
   },
 ];
 
@@ -363,7 +363,7 @@ export function Landing() {
               © 2025 impulse.buy
             </span>
             <span className="font-mono text-[11px] text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full tracking-wide">
-              Web + Android
+              Web (soon mobile)
             </span>
           </div>
         </div>
