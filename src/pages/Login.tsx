@@ -12,6 +12,42 @@ export function Login() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isEmbeddedBrowser, setIsEmbeddedBrowser] = useState(false);
+
+  const embeddedBrowserMessage =
+    "Google sign-in is blocked in in-app browsers (like LinkedIn). Please open this page in Chrome or Safari, then try again.";
+
+  useEffect(() => {
+    const ua = navigator.userAgent || "";
+    const isInApp =
+      /LinkedInApp/i.test(ua) ||
+      /FBAN|FBAV|Instagram|Line|Twitter|WebView|wv\b/i.test(ua);
+    setIsEmbeddedBrowser(isInApp);
+  }, []);
+
+  const openInExternalBrowser = () => {
+    const currentUrl = window.location.href;
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    const isAndroid = /Android/i.test(navigator.userAgent || "");
+
+    // Best-effort escape hatch from in-app browsers.
+    if (isIOS) {
+      window.location.href = `x-safari-${currentUrl}`;
+      setTimeout(() => {
+        window.open(currentUrl, "_blank", "noopener,noreferrer");
+      }, 300);
+      return;
+    }
+
+    if (isAndroid) {
+      const url = new URL(currentUrl);
+      const intentUrl = `intent://${url.host}${url.pathname}${url.search}${url.hash}#Intent;scheme=${url.protocol.replace(":", "")};action=android.intent.action.VIEW;end`;
+      window.location.href = intentUrl;
+      return;
+    }
+
+    window.open(currentUrl, "_blank", "noopener,noreferrer");
+  };
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -85,6 +121,14 @@ export function Login() {
   };
 
   const handleGoogleLogin = () => {
+    if (isEmbeddedBrowser) {
+      setError(
+        `${embeddedBrowserMessage} We attempted to open your external browser.`,
+      );
+      openInExternalBrowser();
+      return;
+    }
+
     const width = 600;
     const height = 700;
     const left = window.screenX + (window.outerWidth - width) / 2;
@@ -219,11 +263,19 @@ export function Login() {
 
         <button
           onClick={handleGoogleLogin}
+          type="button"
           className="w-full bg-zinc-900 border border-white/5 text-zinc-300 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 hover:bg-white/5 transition-colors active:scale-[0.98]"
         >
           <Chrome className="w-5 h-5" />
-          Google Account
+          {isEmbeddedBrowser ? "Google Account (Open Externally)" : "Google Account"}
         </button>
+
+        {isEmbeddedBrowser && (
+          <p className="text-center mt-3 text-[11px] text-zinc-500 font-medium">
+            Google OAuth is blocked in in-app browsers. Use your browser menu to
+            open this page in Chrome or Safari.
+          </p>
+        )}
 
         <p className="text-center mt-8 text-xs text-zinc-500 font-medium">
           {isRegistering
